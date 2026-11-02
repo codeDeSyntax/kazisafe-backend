@@ -1,0 +1,185 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider  = "postgresql"
+}
+
+enum VisitStatus {
+  planned
+  active
+  completed
+  cancelled
+}
+
+enum AlertKind {
+  sos
+  missed_checkin
+  late_return
+}
+
+enum DeliveryStatus {
+  pending
+  sending
+  ticketed
+  provider_accepted
+  acknowledged
+  failed
+  skipped
+}
+
+model User {
+  id String @id @default(uuid()) @db.Uuid
+  name String
+  email String @unique
+  phone String? @unique
+  trade String @default("")
+  passwordHash String
+  status String @default("active")
+  createdAt DateTime @default(now())
+  sessions Session[]
+  contacts Contact[] @relation("Owner")
+  receivedContacts Contact[] @relation("Recipient")
+  visits Visit[]
+  alerts Alert[]
+}
+
+model Session {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessHash String @unique
+  refreshHash String @unique
+  accessExpires DateTime
+  refreshExpires DateTime
+  createdAt DateTime @default(now())
+  devices Device[]
+  @@index([userId])
+}
+
+model Contact {
+  id String @id @default(uuid()) @db.Uuid
+  ownerId String @db.Uuid
+  owner User @relation("Owner", fields: [ownerId], references: [id], onDelete: Cascade)
+  recipientId String? @db.Uuid
+  recipient User? @relation("Recipient", fields: [recipientId], references: [id], onDelete: SetNull)
+  name String
+  phone String
+  relationship String
+  receiveAlerts Boolean @default(false)
+  shareLocation Boolean @default(false)
+  consentAlerts Boolean @default(false)
+  consentLocation Boolean @default(false)
+  inviteHash String? @unique
+  inviteExpires DateTime?
+  acceptedAt DateTime?
+  revokedAt DateTime?
+  visits VisitContact[]
+  deliveries Delivery[]
+  @@unique([ownerId, phone])
+  @@index([recipientId])
+}
+
+model Visit {
+  id String @id @default(uuid()) @db.Uuid
+  ownerId String @db.Uuid
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  clientName String
+  clientPhone String
+  destination String
+  work String
+  appointment DateTime
+  expectedReturn DateTime
+  intervalMinutes Int
+  status VisitStatus @default(planned)
+  nextCheckIn DateTime?
+  checkedInAt DateTime?
+  checkInAlertedFor DateTime?
+  returnAlerted Boolean @default(false)
+  startedAt DateTime?
+  finishedAt DateTime?
+  locationEnabled Boolean @default(false)
+  createdAt DateTime @default(now())
+  contacts VisitContact[]
+  locations LocationSample[]
+  checkIns CheckIn[]
+  alerts Alert[]
+  @@index([ownerId, createdAt])
+  @@index([status, nextCheckIn])
+  @@index([status, expectedReturn])
+}
+
+model VisitContact {
+  visitId String @db.Uuid
+  contactId String @db.Uuid
+  visit Visit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  @@id([visitId, contactId])
+}
+
+model LocationSample {
+  id String @id @default(uuid()) @db.Uuid
+  visitId String @db.Uuid
+  visit Visit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  latitude Float
+  longitude Float
+  accuracy Float
+  recordedAt DateTime
+  receivedAt DateTime @default(now())
+  @@unique([visitId, recordedAt])
+  @@index([visitId, recordedAt])
+}
+
+model CheckIn {
+  id String @id @default(uuid()) @db.Uuid
+  visitId String @db.Uuid
+  visit Visit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  recordedAt DateTime @default(now())
+  @@index([visitId, recordedAt])
+}
+
+model Alert {
+  id String @id @default(uuid()) @db.Uuid
+  ownerId String @db.Uuid
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  visitId String? @db.Uuid
+  visit Visit? @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  kind AlertKind
+  key String
+  artisan String
+  time DateTime @default(now())
+  location Json?
+  deliveries Delivery[]
+  @@unique([ownerId, key])
+  @@index([ownerId, time])
+}
+
+model Device {
+  id String @id @default(uuid()) @db.Uuid
+  sessionId String @db.Uuid
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  token String @unique
+  updatedAt DateTime @updatedAt
+  @@index([sessionId])
+}
+
+model Delivery {
+  id String @id @default(uuid()) @db.Uuid
+  alertId String @db.Uuid
+  alert Alert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  contactId String @db.Uuid
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  status DeliveryStatus @default(pending)
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  leaseUntil DateTime?
+  ticket String?
+  deviceToken String?
+  lastError String?
+  acknowledgedAt DateTime?
+  updatedAt DateTime @updatedAt
+  @@unique([alertId, contactId])
+  @@index([status, nextAttemptAt])
+}

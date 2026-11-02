@@ -1,0 +1,8 @@
+packages:
+  - .
+
+# Only these installed packages may run their required native build hooks.
+onlyBuiltDependencies:
+  - "@prisma/engines"
+  - esbuild
+  - prisma
