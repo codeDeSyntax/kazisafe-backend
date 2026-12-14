@@ -53,8 +53,8 @@ export class ExpoPushGateway implements PushGateway {
   async send(deviceToken: string, alertId: string): Promise<string> {
     const payload = await this.call("send", {
       to: deviceToken,
-      title: "KaziSafe safety alert",
-      body: "Open KaziSafe to view an authorized safety alert.",
+      title: "weksafe safety alert",
+      body: "Open weksafe to view an authorized safety alert.",
       sound: "default",
       channelId: "safety",
       priority: "high",

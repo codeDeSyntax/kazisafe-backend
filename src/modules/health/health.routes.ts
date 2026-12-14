@@ -8,7 +8,7 @@ export interface HealthDependencies {
 export function createHealthRouter(dependencies: HealthDependencies) {
   const router = Router();
   router.get("/health", (_req, res) => {
-    res.json({ status: "ok", service: "kazisafe-backend" });
+    res.json({ status: "ok", service: "weksafe-backend" });
   });
   router.get("/ready", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
