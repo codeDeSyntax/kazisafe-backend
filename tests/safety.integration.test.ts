@@ -318,6 +318,56 @@ describe("persisted artisan safety API", () => {
     );
     expect((await api("post", "/visits/" + planned.body.id + "/start", artisan)).status).toBe(409);
   });
+  it("supports artisan job handoff listings with private contact reveal on claim", async () => {
+    const created = await api("post", "/jobs", artisan).send({
+      title: "Emergency panel rewiring",
+      trade: "Electrician",
+      location: "East Legon, Accra",
+      clientName: "Mr. Osei",
+      clientPhone: "+233249998877",
+      description: "Double-booked this morning; needs DB board inspection and breaker swap.",
+      budget: "GHS 450",
+      scheduledFor: "2030-01-02T09:00:00.000Z",
+    });
+    expect(created.status).toBe(200);
+    expect(created.body.status).toBe("open");
+    expect(created.body.clientPhone).toBe("+233249998877");
+    const jobId = created.body.id as string;
+
+    // Self-claim is blocked
+    expect((await api("post", "/jobs/" + jobId + "/claim", artisan)).status).toBe(400);
+
+    // Other artisans see the open listing, but private client contact stays redacted
+    const board = await api("get", "/jobs", recipient);
+    expect(board.status).toBe(200);
+    const openView = (board.body as Array<Record<string, unknown>>).find((j) => j.id === jobId);
+    expect(openView).toBeTruthy();
+    expect(openView?.clientPhone).toBe("");
+    expect(openView?.clientName).toBe("");
+
+    // Instant claim reveals client details and blocks competing claimers
+    const claimed = await api("post", "/jobs/" + jobId + "/claim", recipient);
+    expect(claimed.status).toBe(200);
+    expect(claimed.body.status).toBe("claimed");
+    expect(claimed.body.clientName).toBe("Mr. Osei");
+    expect(claimed.body.clientPhone).toBe("+233249998877");
+    expect(claimed.body.viewerRole).toBe("claimer");
+
+    expect((await api("post", "/jobs/" + jobId + "/claim", stranger)).status).toBe(409);
+
+    // Reopen returns job to open board for someone else, then complete and cancel checks
+    const reopened = await api("post", "/jobs/" + jobId + "/reopen", recipient);
+    expect(reopened.status).toBe(200);
+    expect(reopened.body.status).toBe("open");
+    expect(reopened.body.claimedBy).toBeNull();
+
+    const reclaimed = await api("post", "/jobs/" + jobId + "/claim", stranger);
+    expect(reclaimed.status).toBe(200);
+    const done = await api("post", "/jobs/" + jobId + "/complete", stranger);
+    expect(done.status).toBe(200);
+    expect(done.body.status).toBe("completed");
+    expect((await api("post", "/jobs/" + jobId + "/cancel", artisan)).status).toBe(409);
+  });
   it("serves data from a fresh application instance and revokes sessions and devices on logout", async () => {
     const restarted = createApp({
       db: database.db,

@@ -4,6 +4,8 @@ import { z } from "zod";
 import type { PrismaClient } from "../../generated/prisma/client.js";
 import { AppError } from "../../shared/errors.js";
 import { AuthService, publicProfile } from "../auth/auth.service.js";
+import { JobsService } from "../jobs/jobs.service.js";
+import { jobInput } from "../jobs/jobs.schemas.js";
 import { SafetyService } from "./safety.service.js";
 import {
   contactInput,
@@ -48,7 +50,8 @@ export function createSafetyRouter(
     next();
   });
   const auth = new AuthService(db, now),
-    safety = new SafetyService(db, now);
+    safety = new SafetyService(db, now),
+    jobs = new JobsService(db, now);
   const isProd = config.NODE_ENV === "production";
   const accountLimit = isProd ? limited(30, 900000) : limited(100, 5000);
   const registerLimit = isProd ? limited(5, 3600000) : limited(100, 5000);
@@ -224,6 +227,38 @@ export function createSafetyRouter(
   router.get(
     "/alerts",
     route((_req, res) => safety.alerts(uid(res))),
+  );
+  router.get(
+    "/jobs",
+    route((_req, res) => jobs.list(uid(res))),
+  );
+  router.post(
+    "/jobs",
+    route((req, res) => jobs.create(uid(res), jobInput.parse(req.body))),
+  );
+  router.get(
+    "/jobs/:id",
+    route((req, res) => jobs.get(uid(res), id(req))),
+  );
+  router.patch(
+    "/jobs/:id",
+    route((req, res) => jobs.edit(uid(res), id(req), jobInput.parse(req.body))),
+  );
+  router.post(
+    "/jobs/:id/claim",
+    route((req, res) => jobs.claim(uid(res), id(req))),
+  );
+  router.post(
+    "/jobs/:id/reopen",
+    route((req, res) => jobs.reopen(uid(res), id(req))),
+  );
+  router.post(
+    "/jobs/:id/complete",
+    route((req, res) => jobs.complete(uid(res), id(req))),
+  );
+  router.post(
+    "/jobs/:id/cancel",
+    route((req, res) => jobs.cancel(uid(res), id(req))),
   );
   router.post(
     "/devices",

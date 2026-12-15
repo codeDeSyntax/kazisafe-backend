@@ -30,6 +30,13 @@ enum DeliveryStatus {
   skipped
 }
 
+enum JobStatus {
+  open
+  claimed
+  completed
+  cancelled
+}
+
 model User {
   id String @id @default(uuid()) @db.Uuid
   name String
@@ -44,6 +51,8 @@ model User {
   receivedContacts Contact[] @relation("Recipient")
   visits Visit[]
   alerts Alert[]
+  postedJobs JobListing[] @relation("PostedJobs")
+  claimedJobs JobListing[] @relation("ClaimedJobs")
 }
 
 model Session {
@@ -182,4 +191,28 @@ model Delivery {
   updatedAt DateTime @updatedAt
   @@unique([alertId, contactId])
   @@index([status, nextAttemptAt])
+}
+
+model JobListing {
+  id String @id @default(uuid()) @db.Uuid
+  posterId String @db.Uuid
+  poster User @relation("PostedJobs", fields: [posterId], references: [id], onDelete: Cascade)
+  claimedById String? @db.Uuid
+  claimedBy User? @relation("ClaimedJobs", fields: [claimedById], references: [id], onDelete: SetNull)
+  title String
+  trade String
+  location String
+  clientName String @default("")
+  clientPhone String @default("")
+  description String @default("")
+  budget String @default("")
+  scheduledFor DateTime?
+  status JobStatus @default(open)
+  claimedAt DateTime?
+  completedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([status, createdAt])
+  @@index([posterId, createdAt])
+  @@index([claimedById, createdAt])
 }
