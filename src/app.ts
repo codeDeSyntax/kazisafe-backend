@@ -42,9 +42,14 @@ export function createApp(
     }),
   );
   app.use(helmet());
+  const allowedOrigins = config.CORS_ORIGINS.length
+    ? config.CORS_ORIGINS
+    : config.NODE_ENV === "production"
+      ? ["https://weksafe.vercel.app"]
+      : [];
   app.use(
     cors({
-      origin: config.CORS_ORIGINS.length ? config.CORS_ORIGINS : false,
+      origin: allowedOrigins.length ? allowedOrigins : false,
       methods: ["GET", "HEAD", "POST", "PATCH", "DELETE", "OPTIONS"],
       exposedHeaders: ["X-Request-Id"],
     }),
